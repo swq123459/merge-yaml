@@ -1,0 +1,20 @@
+[package]
+name = "merge-yaml"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Deep merge two YAML documents, with identity based merging of sequences"
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+keywords = ["yaml", "merge", "config", "deep-merge"]
+categories = ["config", "parser-implementations"]
+repository = "https://github.com/swq123459/merge-yaml"
+
+[workspace]
+
+[dependencies]
+anyhow = "1.0"
+serde_yaml = "0.9"
+
+[dev-dependencies]
+serde_json = "1.0"

@@ -1,0 +1,228 @@
+# Base document: a full service configuration.
+
+config:
+  api:
+      ip: &HOST 10.0.0.10
+      port: &PORT 8080
+      type: rpc
+      rpc: ~
+  access:
+      max: 200
+      #
+      msgHub:
+        enable: true
+        channelName: access
+  relay:
+      msgHub:
+        enable: true
+        channelName: relay
+      relayGroup:
+            # idle timeout of a relay after its first dispatch, in ms
+            relayIdleTime:
+            # idle timeout of a download, in ms
+            downloadIdleTime:
+            # protection window before the first dispatch, in ms
+            relayProtectTime:
+            # protection window of a download, in ms
+            downloadProtectTime:
+  logger:
+      prefix: *PORT
+      days: 3
+  redis:
+      host: cache
+      port: 6379
+      password:
+      isCluster: false
+      ttl: 40
+  registerCenter:
+      type: registry
+      registry:
+        cluster: main
+  plugin:
+    -
+      name: relay-rtsp
+      category: relay
+      enable: true
+      settings:
+        port: 5543
+        max: 200
+        defaultRelayIp: 127.0.0.1
+        routes:
+          -
+            from: 172.17.0.2
+            use: 172.16.34.21
+    -
+      name: relay-stream-a
+      category: relay
+      enable: false
+    -
+      name: relay-stream-b
+      category: relay
+      enable: false
+      settings:
+        portRange: [3005]
+        defaultRelayIp: 127.0.0.1
+    -
+      name: relay-stream-c
+      category: relay
+      enable: false
+    -
+      name: access-vendor-a
+      enable: true
+      category: access
+      settings:
+        enableIndex: true
+        playback.enableIndex: true
+    -
+      name: access-vendor-b
+      enable: false
+      category: access
+    -
+      name: access-vendor-c
+      enable: true
+      category: access
+      settings:
+        enableIndex: true
+        playback.enableIndex: true
+    -
+      name: access-local
+      enable: false
+      category: access
+    -
+      name: access-rtmp
+      enable: true
+      category: access
+      settings:
+          timeout: 5
+          hls.timeout: 10
+    -
+      name: access-rtsp
+      enable: true
+      category: access
+    -
+      name: access-legacy
+      category: access
+      enable: false
+      settings:
+          enableIndex: false
+          playback.enableIndex: false
+          server.port: 5063
+          local.ip: 10.0.0.20
+          local.port: 5161
+          local.name: 10000000000000000001
+          server.host.ip: 10.0.0.30
+          server.host.name: 10000000000000000002
+          domain: 1000000000
+          loginname: 10000000000000000001
+          password: 12345678
+          expirts: 5000
+          retry.interval: 10
+          keepalive.interval: 30
+          keepalive.timeout.count: 5
+          min.media.port: 21000
+          max.media.port: 21300
+          media.ip: 10.0.0.30
+          buse.tcp: false
+          media.protocol: 2
+          local.mapping.ip: 10.0.0.30
+          thread.num: 200
+    -
+      name: access-sip
+      category: access
+      enable: true
+      settings:
+          enableIndex: true
+          playback.enableIndex: true
+          server.port: 5063
+          local.ip: $(hostname -I)
+          local.port: 5161
+          local.name: 10000000000000000003
+          server.host.ip: $(/usr/local/bin/gateway-ip.sh)
+          server.host.name: 10000000000000000002
+          server.host.domain: 1000000000
+          loginname: 10000000000000000003
+          password: 12345678
+          expirts: 5000
+          min.media.port: 21000
+          max.media.port: 21300
+          media.ip: $(hostname -I)
+          buse.tcp: false
+          media.protocol: 3
+          local.mapping.ip: $(hostname -I)
+    -
+      name: relay-http
+      category: relay
+      enable: true
+      settings:
+        port: 6643
+        max: 200
+        defaultRelayIp: 127.0.0.1
+        routes:
+          -
+            from: 172.17.0.2
+            use: 172.16.34.21
+        timeoutIdle: 60
+        timeoutData: 60
+        logLevel: 1
+        detail:
+    -
+      name: relay-rtsp-v2
+      category: relay
+      enable: true
+      settings:
+        port: 8843
+        max: 200
+        defaultRelayIp: 127.0.0.1
+        timeoutIdle: 60
+        timeoutData: 60
+        logLevel: 4
+    -
+      name: relay-rtmp
+      category: relay
+      enable: true
+      settings:
+        port: 9943
+        max: 200
+        defaultRelayIp: 127.0.0.1
+        timeoutIdle: 60
+        timeoutData: 60
+        logLevel: 4
+    -
+      name: filter-crypt
+      category: filter
+      enable: true
+    -
+      name: filter-none
+      category: filter
+      enable: true
+    -
+      name: filter-codec
+      category: filter
+      enable: false
+    -
+      name: relay-stream-a-v2
+      category: relay
+      enable: true
+    -
+      name: relay-stream-b-v2
+      category: relay
+      enable: true
+      settings:
+        portRange: [3005]
+        defaultRelayIp: 127.0.0.1
+    -
+      name: relay-stream-c-v2
+      category: relay
+      enable: true
+    -
+      name: access-raw
+      category: access
+      enable: true
+      settings:
+        source.ip: 127.0.0.1
+        source.portRange:
+          min: 3100
+          max: 3110
+        passthrough.portRange:
+          min: 3120
+          max: 3130

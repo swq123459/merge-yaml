@@ -1,0 +1,10 @@
+config:
+    access:
+      max: 10
+    plugin:
+        -
+            name: access-sip
+            enable: false
+        -
+            name: relay-http
+            enable: false

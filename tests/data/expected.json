@@ -1,0 +1,279 @@
+{
+  "config": {
+    "access": {
+      "max": 10,
+      "msgHub": {
+        "channelName": "access",
+        "enable": true
+      }
+    },
+    "api": {
+      "ip": "10.0.0.10",
+      "port": 8080,
+      "rpc": null,
+      "type": "rpc"
+    },
+    "logger": {
+      "days": 3,
+      "prefix": 8080
+    },
+    "plugin": [
+      {
+        "category": "relay",
+        "enable": true,
+        "name": "relay-rtsp",
+        "settings": {
+          "defaultRelayIp": "127.0.0.1",
+          "max": 200,
+          "port": 5543,
+          "routes": [
+            {
+              "from": "172.17.0.2",
+              "use": "172.16.34.21"
+            }
+          ]
+        }
+      },
+      {
+        "category": "relay",
+        "enable": false,
+        "name": "relay-stream-a"
+      },
+      {
+        "category": "relay",
+        "enable": false,
+        "name": "relay-stream-b",
+        "settings": {
+          "defaultRelayIp": "127.0.0.1",
+          "portRange": [
+            3005
+          ]
+        }
+      },
+      {
+        "category": "relay",
+        "enable": false,
+        "name": "relay-stream-c"
+      },
+      {
+        "category": "access",
+        "enable": true,
+        "name": "access-vendor-a",
+        "settings": {
+          "enableIndex": true,
+          "playback.enableIndex": true
+        }
+      },
+      {
+        "category": "access",
+        "enable": false,
+        "name": "access-vendor-b"
+      },
+      {
+        "category": "access",
+        "enable": true,
+        "name": "access-vendor-c",
+        "settings": {
+          "enableIndex": true,
+          "playback.enableIndex": true
+        }
+      },
+      {
+        "category": "access",
+        "enable": false,
+        "name": "access-local"
+      },
+      {
+        "category": "access",
+        "enable": true,
+        "name": "access-rtmp",
+        "settings": {
+          "hls.timeout": 10,
+          "timeout": 5
+        }
+      },
+      {
+        "category": "access",
+        "enable": true,
+        "name": "access-rtsp"
+      },
+      {
+        "category": "access",
+        "enable": false,
+        "name": "access-legacy",
+        "settings": {
+          "buse.tcp": false,
+          "domain": 1000000000,
+          "enableIndex": false,
+          "expirts": 5000,
+          "keepalive.interval": 30,
+          "keepalive.timeout.count": 5,
+          "local.ip": "10.0.0.20",
+          "local.mapping.ip": "10.0.0.30",
+          "local.name": 10000000000000000001,
+          "local.port": 5161,
+          "loginname": 10000000000000000001,
+          "max.media.port": 21300,
+          "media.ip": "10.0.0.30",
+          "media.protocol": 2,
+          "min.media.port": 21000,
+          "password": 12345678,
+          "playback.enableIndex": false,
+          "retry.interval": 10,
+          "server.host.ip": "10.0.0.30",
+          "server.host.name": 10000000000000000002,
+          "server.port": 5063,
+          "thread.num": 200
+        }
+      },
+      {
+        "category": "access",
+        "enable": false,
+        "name": "access-sip",
+        "settings": {
+          "buse.tcp": false,
+          "enableIndex": true,
+          "expirts": 5000,
+          "local.ip": "$(hostname -I)",
+          "local.mapping.ip": "$(hostname -I)",
+          "local.name": 10000000000000000003,
+          "local.port": 5161,
+          "loginname": 10000000000000000003,
+          "max.media.port": 21300,
+          "media.ip": "$(hostname -I)",
+          "media.protocol": 3,
+          "min.media.port": 21000,
+          "password": 12345678,
+          "playback.enableIndex": true,
+          "server.host.domain": 1000000000,
+          "server.host.ip": "$(/usr/local/bin/gateway-ip.sh)",
+          "server.host.name": 10000000000000000002,
+          "server.port": 5063
+        }
+      },
+      {
+        "category": "relay",
+        "enable": false,
+        "name": "relay-http",
+        "settings": {
+          "defaultRelayIp": "127.0.0.1",
+          "detail": null,
+          "logLevel": 1,
+          "max": 200,
+          "port": 6643,
+          "routes": [
+            {
+              "from": "172.17.0.2",
+              "use": "172.16.34.21"
+            }
+          ],
+          "timeoutData": 60,
+          "timeoutIdle": 60
+        }
+      },
+      {
+        "category": "relay",
+        "enable": true,
+        "name": "relay-rtsp-v2",
+        "settings": {
+          "defaultRelayIp": "127.0.0.1",
+          "logLevel": 4,
+          "max": 200,
+          "port": 8843,
+          "timeoutData": 60,
+          "timeoutIdle": 60
+        }
+      },
+      {
+        "category": "relay",
+        "enable": true,
+        "name": "relay-rtmp",
+        "settings": {
+          "defaultRelayIp": "127.0.0.1",
+          "logLevel": 4,
+          "max": 200,
+          "port": 9943,
+          "timeoutData": 60,
+          "timeoutIdle": 60
+        }
+      },
+      {
+        "category": "filter",
+        "enable": true,
+        "name": "filter-crypt"
+      },
+      {
+        "category": "filter",
+        "enable": true,
+        "name": "filter-none"
+      },
+      {
+        "category": "filter",
+        "enable": false,
+        "name": "filter-codec"
+      },
+      {
+        "category": "relay",
+        "enable": true,
+        "name": "relay-stream-a-v2"
+      },
+      {
+        "category": "relay",
+        "enable": true,
+        "name": "relay-stream-b-v2",
+        "settings": {
+          "defaultRelayIp": "127.0.0.1",
+          "portRange": [
+            3005
+          ]
+        }
+      },
+      {
+        "category": "relay",
+        "enable": true,
+        "name": "relay-stream-c-v2"
+      },
+      {
+        "category": "access",
+        "enable": true,
+        "name": "access-raw",
+        "settings": {
+          "passthrough.portRange": {
+            "max": 3130,
+            "min": 3120
+          },
+          "source.ip": "127.0.0.1",
+          "source.portRange": {
+            "max": 3110,
+            "min": 3100
+          }
+        }
+      }
+    ],
+    "redis": {
+      "host": "cache",
+      "isCluster": false,
+      "password": null,
+      "port": 6379,
+      "ttl": 40
+    },
+    "registerCenter": {
+      "registry": {
+        "cluster": "main"
+      },
+      "type": "registry"
+    },
+    "relay": {
+      "msgHub": {
+        "channelName": "relay",
+        "enable": true
+      },
+      "relayGroup": {
+        "downloadIdleTime": null,
+        "downloadProtectTime": null,
+        "relayIdleTime": null,
+        "relayProtectTime": null
+      }
+    }
+  }
+}
