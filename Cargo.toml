@@ -14,7 +14,4 @@ repository = "https://github.com/swq123459/merge-yaml"
 
 [dependencies]
 anyhow = "1.0"
-serde_yaml = "0.9"
-
-[dev-dependencies]
-serde_json = "1.0"
+yaml-rust2 = "0.13"

@@ -40,6 +40,11 @@ let merged = merger.merge_str(base, patch)?;
 Anchors and aliases are resolved while parsing, so the merged output contains
 plain values. Comments and formatting are not preserved; only the data is.
 
+Numbers are never normalized through a fixed-width Rust integer: an integer
+wider than `i64`, such as `44010000002001234567`, keeps its digits verbatim
+instead of being rejected or rounded, which matters for identifiers written as
+bare numbers.
+
 ## Selectors
 
 A selector names the field that identifies the items of a sequence. Paths are

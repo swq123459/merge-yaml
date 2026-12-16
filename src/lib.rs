@@ -16,13 +16,15 @@
 #![doc = include_str!("../README.md")]
 
 use anyhow::{Context, Result, anyhow, bail};
-use serde_yaml::{Mapping, Sequence, Value};
 use std::collections::HashMap;
+use yaml_rust2::{Yaml, YamlEmitter, YamlLoader};
 
 /// Path separator used for selector and error paths, e.g. `config.plugins`.
 const PATH_SEPARATOR: char = '.';
 const MAPPING_KIND: &str = "a mapping";
 const NULL_KIND: &str = "null";
+const NUMBER_KIND: &str = "a number";
+const DOCUMENT_START: &str = "---\n";
 
 /// Merges YAML documents with an explicit identity policy for sequences.
 #[derive(Debug, Default, Clone)]
@@ -55,13 +57,13 @@ impl Merger {
         if declarations.trim().is_empty() {
             return Ok(());
         }
-        let value: Value =
+        let value: Yaml =
             parse(declarations).context("selector declarations are not valid YAML")?;
         if value.is_null() {
             return Ok(());
         }
         let mapping = value
-            .as_mapping()
+            .as_hash()
             .ok_or_else(|| anyhow!("selector declarations must be a mapping"))?;
         for (path, field) in mapping {
             let path = path
@@ -85,50 +87,50 @@ impl Merger {
     }
 
     /// Merges `patch` into `base` in place.
-    fn merge(&self, base: &mut Value, patch: &Value) -> Result<()> {
+    fn merge(&self, base: &mut Yaml, patch: &Yaml) -> Result<()> {
         if is_absent(patch) {
             return Ok(());
         }
         let base_kind = kind(base);
         let base_mapping = base
-            .as_mapping_mut()
+            .as_mut_hash()
             .ok_or_else(|| anyhow!("base document must be a mapping, got {base_kind}"))?;
         self.merge_mapping(base_mapping, patch, "")
     }
 
-    fn merge_mapping(&self, base: &mut Mapping, patch: &Value, path: &str) -> Result<()> {
+    fn merge_mapping(&self, base: &mut Hash, patch: &Yaml, path: &str) -> Result<()> {
         let patch_mapping = patch
-            .as_mapping()
+            .as_hash()
             .ok_or_else(|| anyhow!("path `{path}`: expected a mapping, got {}", kind(patch)))?;
         for (key, patch_child) in patch_mapping {
             let key = key
                 .as_str()
                 .ok_or_else(|| anyhow!("path `{path}`: key {key:?} is not a string"))?;
             let child_path = join_path(path, key);
-            match base.get_mut(key) {
+            match base.get_mut(&Yaml::String(key.to_string())) {
                 Some(base_child) => {
                     self.merge_child(base_child, patch_child, &child_path)?;
                 }
                 None => {
-                    base.insert(key.into(), patch_child.clone());
+                    base.insert(Yaml::String(key.to_string()), patch_child.clone());
                 }
             }
         }
         Ok(())
     }
 
-    fn merge_child(&self, base: &mut Value, patch: &Value, path: &str) -> Result<()> {
+    fn merge_child(&self, base: &mut Yaml, patch: &Yaml, path: &str) -> Result<()> {
         match patch {
-            Value::Sequence(patch_items) => {
+            Yaml::Array(patch_items) => {
                 let base_kind = kind(base);
-                let base_items = base.as_sequence_mut().ok_or_else(|| {
+                let base_items = base.as_mut_vec().ok_or_else(|| {
                     anyhow!("path `{path}`: cannot merge a sequence into {base_kind}")
                 })?;
                 self.merge_sequence(base_items, patch_items, path)
             }
-            Value::Mapping(_) => {
+            Yaml::Hash(_) => {
                 let base_kind = kind(base);
-                let base_mapping = base.as_mapping_mut().ok_or_else(|| {
+                let base_mapping = base.as_mut_hash().ok_or_else(|| {
                     anyhow!("path `{path}`: cannot merge a mapping into {base_kind}")
                 })?;
                 self.merge_mapping(base_mapping, patch, path)
@@ -140,37 +142,36 @@ impl Merger {
         }
     }
 
-    fn merge_sequence(&self, base: &mut Sequence, patch: &Sequence, path: &str) -> Result<()> {
+    fn merge_sequence(&self, base: &mut Array, patch: &Array, path: &str) -> Result<()> {
         for patch_item in patch {
             let Some(index) = self.find_index(base, patch_item, path)? else {
                 base.push(patch_item.clone());
                 continue;
             };
-            if !base[index].is_mapping() {
+            if base[index].as_hash().is_none() {
                 let base_kind = kind(&base[index]);
                 bail!("path `{path}`: item {index} is {base_kind}, cannot merge a mapping into it");
             }
-            if !patch_item.is_mapping() {
+            if patch_item.as_hash().is_none() {
                 let patch_kind = kind(patch_item);
                 bail!("path `{path}`: patch item {index} is {patch_kind}, expected a mapping");
             }
             let base_item = base[index]
-                .as_mapping_mut()
+                .as_mut_hash()
                 .expect("item is a mapping, checked above");
             self.merge_mapping(base_item, patch_item, path)?;
         }
         Ok(())
     }
 
-    fn find_index(&self, base: &Sequence, patch_item: &Value, path: &str) -> Result<Option<usize>> {
+    fn find_index(&self, base: &[Yaml], patch_item: &Yaml, path: &str) -> Result<Option<usize>> {
         let Some(field) = self.selectors.get(path).map(String::as_str) else {
             return Ok(None);
         };
-        let patch_identity = patch_item
-            .get(field)
+        let patch_identity = identity(patch_item, field)
             .ok_or_else(|| anyhow!("path `{path}`: patch item has no identity field `{field}`"))?;
         for (index, base_item) in base.iter().enumerate() {
-            let base_identity = base_item.get(field).ok_or_else(|| {
+            let base_identity = identity(base_item, field).ok_or_else(|| {
                 anyhow!("path `{path}`: item {index} has no identity field `{field}`")
             })?;
             if base_identity == patch_identity {
@@ -181,20 +182,39 @@ impl Merger {
     }
 }
 
-fn parse(document: &str) -> Result<Value> {
-    serde_yaml::from_str(document).context("not a valid YAML document")
+type Hash = yaml_rust2::yaml::Hash;
+type Array = yaml_rust2::yaml::Array;
+
+fn identity<'a>(item: &'a Yaml, field: &str) -> Option<&'a Yaml> {
+    item.as_hash()?.get(&Yaml::String(field.to_string()))
 }
 
-fn dump(document: &Value) -> Result<String> {
-    serde_yaml::to_string(document).context("serialize merged document")
+fn parse(document: &str) -> Result<Yaml> {
+    let mut documents = YamlLoader::load_from_str(document).context("not a valid YAML document")?;
+    if documents.len() > 1 {
+        bail!("not a valid YAML document: only one document is supported");
+    }
+    Ok(documents.pop().unwrap_or(Yaml::Null))
 }
 
-fn is_absent(value: &Value) -> bool {
+fn dump(document: &Yaml) -> Result<String> {
+    let mut text = String::new();
+    let mut emitter = YamlEmitter::new(&mut text);
+    emitter
+        .dump(document)
+        .context("serialize merged document")?;
+    Ok(text
+        .strip_prefix(DOCUMENT_START)
+        .unwrap_or(&text)
+        .to_string())
+}
+
+fn is_absent(value: &Yaml) -> bool {
     match value {
-        Value::Null => true,
-        Value::Sequence(items) => items.is_empty(),
-        Value::Mapping(mapping) => mapping.is_empty(),
-        Value::String(text) => text.is_empty(),
+        Yaml::Null => true,
+        Yaml::Array(items) => items.is_empty(),
+        Yaml::Hash(mapping) => mapping.is_empty(),
+        Yaml::String(text) => text.is_empty(),
         _ => false,
     }
 }
@@ -207,15 +227,15 @@ fn join_path(path: &str, key: &str) -> String {
     }
 }
 
-fn kind(value: &Value) -> &'static str {
+fn kind(value: &Yaml) -> &'static str {
     match value {
-        Value::Null => NULL_KIND,
-        Value::Bool(_) => "a boolean",
-        Value::Number(_) => "a number",
-        Value::String(_) => "a string",
-        Value::Sequence(_) => "a sequence",
-        Value::Mapping(_) => MAPPING_KIND,
-        Value::Tagged(_) => "a tagged value",
+        Yaml::Null => NULL_KIND,
+        Yaml::Boolean(_) => "a boolean",
+        Yaml::Integer(_) | Yaml::Real(_) => NUMBER_KIND,
+        Yaml::String(_) => "a string",
+        Yaml::Array(_) => "a sequence",
+        Yaml::Hash(_) => MAPPING_KIND,
+        Yaml::Alias(_) | Yaml::BadValue => "an unresolved value",
     }
 }
 
@@ -223,12 +243,12 @@ fn kind(value: &Value) -> &'static str {
 mod tests {
     use super::*;
 
-    fn merged(merger: &Merger, base: &str, patch: &str) -> Value {
+    fn merged(merger: &Merger, base: &str, patch: &str) -> Yaml {
         let out = merger.merge_str(base, patch).expect("merge should succeed");
         parse(&out).expect("merged output should be valid yaml")
     }
 
-    fn plain(base: &str, patch: &str) -> Value {
+    fn plain(base: &str, patch: &str) -> Yaml {
         merged(&Merger::new(), base, patch)
     }
 
@@ -236,7 +256,7 @@ mod tests {
         Merger::new().with_selector("config.items", "id")
     }
 
-    fn yaml(text: &str) -> Value {
+    fn yaml(text: &str) -> Yaml {
         parse(text).expect("fixture should be valid yaml")
     }
 
@@ -529,6 +549,98 @@ config:
             .merge(&mut base, &patch)
             .expect("merge should succeed");
         assert_eq!(base, yaml("config:\n  access:\n    max: 10\n"));
+    }
+
+    #[test]
+    fn integer_beyond_the_i64_range_in_base_is_merged_verbatim() {
+        let base = r#"
+config:
+  access:
+    log_number: 44010000002001234567
+"#;
+        let patch = r#"
+config:
+  access:
+    max: 10
+"#;
+        let expected = r#"
+config:
+  access:
+    log_number: 44010000002001234567
+    max: 10
+"#;
+        let merger = Merger::new();
+        let out = merger
+            .merge_str(base, patch)
+            .expect("base with an out of range integer must merge");
+        assert!(
+            out.contains("log_number: 44010000002001234567"),
+            "digits must be kept verbatim: {out}"
+        );
+        assert_eq!(merged(&merger, base, patch), yaml(expected));
+    }
+
+    #[test]
+    fn integer_beyond_the_i64_range_in_patch_overwrites_the_base() {
+        let base = r#"
+config:
+  access:
+    log_number: 10000000000000000001
+"#;
+        let patch = r#"
+config:
+  access:
+    log_number: 44010000002001234567
+"#;
+        let expected = r#"
+config:
+  access:
+    log_number: 44010000002001234567
+"#;
+        assert_eq!(plain(base, patch), yaml(expected));
+    }
+
+    #[test]
+    fn identity_matches_out_of_range_integers_verbatim() {
+        let merger = Merger::new().with_selector("config.items", "id");
+        let base = r#"
+config:
+  items:
+    - id: 44010000002001234567
+      enable: true
+"#;
+        let patch = r#"
+config:
+  items:
+    - id: 44010000002001234567
+      enable: false
+"#;
+        let expected = r#"
+config:
+  items:
+    - id: 44010000002001234567
+      enable: false
+"#;
+        assert_eq!(merged(&merger, base, patch), yaml(expected));
+    }
+
+    #[test]
+    fn quoted_number_stays_a_string() {
+        let base = r#"
+config:
+  access:
+    log_number: "44010000002001234567"
+"#;
+        let patch = r#"
+config:
+  access:
+    max: 10
+"#;
+        let value = plain(base, patch);
+        let log_number = value["config"]["access"]["log_number"]
+            .as_str()
+            .expect("quoted number stays a string");
+        assert_eq!(log_number, "44010000002001234567");
     }
 
     #[test]

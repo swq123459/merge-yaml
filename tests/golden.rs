@@ -1,7 +1,7 @@
 use merge_yaml::Merger;
-use serde_yaml::Value;
 use std::fs;
 use std::path::Path;
+use yaml_rust2::{Yaml, YamlLoader};
 
 fn data(name: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -9,6 +9,35 @@ fn data(name: &str) -> String {
         .join("data")
         .join(name);
     fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
+}
+
+fn yaml(text: &str) -> Yaml {
+    let mut documents = YamlLoader::load_from_str(text).expect("fixture should be valid yaml");
+    assert_eq!(documents.len(), 1, "fixture holds a single document");
+    documents.pop().expect("one document")
+}
+
+/// Compares two documents by data only, ignoring the order of mapping keys.
+fn same(left: &Yaml, right: &Yaml) -> bool {
+    match (left, right) {
+        (Yaml::Hash(left), Yaml::Hash(right)) => {
+            left.len() == right.len()
+                && left.iter().all(|(key, left_value)| {
+                    right
+                        .get(key)
+                        .is_some_and(|right_value| same(left_value, right_value))
+                })
+        }
+        (Yaml::Array(left), Yaml::Array(right)) => {
+            left.len() == right.len()
+                && left
+                    .iter()
+                    .zip(right)
+                    .all(|(left_item, right_item)| same(left_item, right_item))
+        }
+        (Yaml::BadValue, Yaml::BadValue) => true,
+        _ => left == right,
+    }
 }
 
 /// Golden fixture: the merged document must equal what the reference
@@ -24,12 +53,15 @@ fn golden_full_configuration() {
         .merge_str(data("full.yaml"), data("licensed.yaml"))
         .expect("merge should succeed");
 
-    let expected: serde_json::Value =
-        serde_json::from_str(&data("expected.json")).expect("golden json should parse");
-    let expected_yaml = serde_yaml::to_value(&expected).expect("golden json to yaml");
-    let actual: Value = serde_yaml::from_str(&merged).expect("merged output should be yaml");
+    let expected = yaml(&data("expected.json"));
+    let actual = yaml(&merged);
 
-    assert_eq!(actual, expected_yaml);
+    assert!(
+        same(&actual, &expected),
+        "merged document differs from the golden fixture\n\
+         expected: {expected:?}\n\
+         actual: {actual:?}"
+    );
 }
 
 #[test]
@@ -42,12 +74,12 @@ fn golden_merge_keeps_item_order() {
     let merged = merger
         .merge_str(data("full.yaml"), data("licensed.yaml"))
         .expect("merge should succeed");
-    let actual: Value = serde_yaml::from_str(&merged).expect("merged output should be yaml");
-    let base: Value = serde_yaml::from_str(&data("full.yaml")).expect("base should be yaml");
+    let actual = yaml(&merged);
+    let base = yaml(&data("full.yaml"));
 
-    let names = |document: &Value| -> Vec<String> {
+    let names = |document: &Yaml| -> Vec<String> {
         document["config"]["plugin"]
-            .as_sequence()
+            .as_vec()
             .expect("plugin is a sequence")
             .iter()
             .map(|item| item["name"].as_str().expect("name is a string").to_string())
@@ -70,7 +102,5 @@ fn golden_merge_is_stable_when_repeated() {
         .merge_str(&once, data("licensed.yaml"))
         .expect("second merge");
 
-    let once: Value = serde_yaml::from_str(&once).expect("yaml");
-    let twice: Value = serde_yaml::from_str(&twice).expect("yaml");
-    assert_eq!(once, twice);
+    assert_eq!(yaml(&once), yaml(&twice));
 }
