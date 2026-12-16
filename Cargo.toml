@@ -1,6 +1,6 @@
 [package]
 name = "merge-yaml"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.85"
 description = "Deep merge two YAML documents, with identity based merging of sequences"
